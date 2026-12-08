@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {freshState,rankMarkets,evaluate} from '../model.js';
+test('illustrative evidence reveals a different leader from the gut ranking',()=>{const s=freshState();assert.equal(s.gut[0],'uk');assert.equal(rankMarkets(s)[0].id,'de');});
+test('missing evidence is omitted and all missing is unranked',()=>{const s=freshState();s.scores.de=s.scores.de.map(()=>null);assert.equal(rankMarkets(s).at(-1).id,'de');assert.equal(rankMarkets(s).at(-1).score,null);});
+test('weights change rankings and zero weights exclude criteria',()=>{const s=freshState();s.weights=s.weights.map(()=>0);s.weights[4]=3;assert.equal(rankMarkets(s)[0].id,'se');});
+test('all criteria excluded produces no score',()=>{const s=freshState();s.weights.fill(0);assert.ok(rankMarkets(s).every(c=>c.score===null));});
+test('within budget and hitting all targets recommends continue',()=>{const s=freshState();assert.equal(evaluate(s.plan,{spend:150,visits:250,orders:10}).decision,'Continue');});
+test('overspending stops even if orders beat target',()=>{const s=freshState();assert.equal(evaluate(s.plan,{spend:151,visits:300,orders:20}).decision,'Stop');});
+test('expensive acquisition stops even before minimum traffic',()=>{const s=freshState();assert.equal(evaluate(s.plan,{spend:100,visits:30,orders:2}).decision,'Stop');});
+test('no orders never creates an infinite acquisition cost',()=>{const s=freshState();const r=evaluate(s.plan,{spend:100,visits:250,orders:0});assert.equal(r.decision,'Change');assert.equal(r.cac,null);});
+test('insufficient evidence is change, even with target orders',()=>{const s=freshState();assert.equal(evaluate(s.plan,{spend:100,visits:100,orders:10}).decision,'Change');});
